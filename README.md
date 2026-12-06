@@ -1,5 +1,7 @@
 # QubitOn API — .NET SDK
 
+> **apex Data brand name.** `ApexAnalytix.Sdk` is the apex Data NuGet package id of this same SDK: the same project and code, packed at the same version. Only the package id differs; the assembly and namespaces stay `Qubiton.Sdk`.
+
 .NET client for the [QubitOn API](https://www.qubiton.com). Validate addresses, tax IDs, bank accounts, phones, and emails; look up business registrations and corporate hierarchies; screen for sanctions, PEPs, disqualified directors, EPA prosecutions, and healthcare exclusions; assess credit, ESG, and entity risk.
 
 Targets: `netstandard2.0`, `net6.0`, `net8.0`, `net10.0`.

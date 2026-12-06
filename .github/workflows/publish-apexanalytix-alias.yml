@@ -1,0 +1,79 @@
+name: Publish apex Data alias (ApexAnalytix.Sdk)
+
+# apex Data brand alias of this SDK on NuGet. Packs this same project at the
+# tag's version under the package id ApexAnalytix.Sdk. Only the package id
+# changes; the assembly name, namespaces and code stay Qubiton.Sdk.
+# Publishes nothing until the NUGET_API_KEY_APEXANALYTIX secret exists.
+#
+# Triggers: push of a v* tag (e.g. v0.2.0), or a manual run.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish-apexanalytix-alias:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check alias token
+        id: gate
+        env:
+          ALIAS_TOKEN: ${{ secrets.NUGET_API_KEY_APEXANALYTIX }}
+        run: |
+          if [ -n "$ALIAS_TOKEN" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "NUGET_API_KEY_APEXANALYTIX is not set: alias publish skipped"
+          fi
+
+      - uses: actions/checkout@v6
+        if: steps.gate.outputs.enabled == 'true'
+
+      - name: Set up .NET
+        if: steps.gate.outputs.enabled == 'true'
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Resolve version
+        if: steps.gate.outputs.enabled == 'true'
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            VERSION=$(grep -oP '(?<=<Version>)[^<]+' Qubiton.Sdk.csproj)
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Alias version: $VERSION"
+
+      - name: Pack as ApexAnalytix.Sdk
+        if: steps.gate.outputs.enabled == 'true'
+        run: >-
+          dotnet pack Qubiton.Sdk.csproj -c Release -o out
+          -p:PackageId=ApexAnalytix.Sdk
+          -p:Version=${VERSION}
+          -p:RepositoryUrl=https://github.com/${GITHUB_REPOSITORY}
+          -p:RepositoryCommit=${GITHUB_SHA}
+
+      - name: Push to NuGet
+        if: steps.gate.outputs.enabled == 'true'
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY_APEXANALYTIX }}
+        run: |
+          dotnet nuget push "out/ApexAnalytix.Sdk.${VERSION}.nupkg" \
+            --api-key "$NUGET_API_KEY" \
+            --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate
+          if [ -f "out/ApexAnalytix.Sdk.${VERSION}.snupkg" ]; then
+            dotnet nuget push "out/ApexAnalytix.Sdk.${VERSION}.snupkg" \
+              --api-key "$NUGET_API_KEY" \
+              --source https://api.nuget.org/v3/index.json \
+              --skip-duplicate
+          fi
